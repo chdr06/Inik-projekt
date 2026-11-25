@@ -60,7 +60,7 @@ void setup() {
   display.begin();
   display.clearBuffer();
   display.setFont(u8g2_font_6x10_tf);
-  display.setCursor(5, 24);
+  display.setCursor(5, 29); // (64 - (9*6)) / 2 und (48 / 2) + (10 / 2) also (5, 29)
   display.print("Charlotte");
   display.sendBuffer();
 
