@@ -44,6 +44,8 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include "zugangsdaten.h"
+#include <Adafruit_NeoPixel.h>
+
 
 U8G2_SSD1306_64X48_ER_F_HW_I2C display(U8G2_R0, U8X8_PIN_NONE);
 Adafruit_AHTX0  aht;
@@ -53,9 +55,12 @@ WebServer server(80);        // 80 ist der uebliche Port fuer Webseiten
 float temperatur = 0;        // Grad Celsius
 float feuchte    = 0;        // Prozent relative Luftfeuchte - noch nicht gemessen
 float druck      = 0;        // Hektopascal                  - noch nicht gemessen
+const int PIN_LED = 7;
 
 unsigned long letzteMessung = 0;
 const unsigned long MESS_ABSTAND = 2000;   // alle 2 Sekunden messen
+
+Adafruit_NeoPixel led(1, PIN_LED, NEO_GRB + NEO_KHZ800);
 
 // ---------- Eingabe ----------
 void messen() {
@@ -66,6 +71,16 @@ void messen() {
   feuchte = f.relative_humidity;
 
   druck = bmp.readPressure() / 100.0;
+
+    if (feuchte < 30) {
+      led.setPixelColor(0, led.Color(0, 0, 255));     // blau
+    } else if (feuchte > 60) {
+      led.setPixelColor(0, led.Color(255, 0, 0));     // rot
+    } else {
+      led.setPixelColor(0, led.Color(0, 255, 0));     // gruen
+  }
+
+  led.show();
 }
 
 // ---------- Ausgabe 1: Display ----------
@@ -107,6 +122,15 @@ void sendeSeite() {
   seite += "<p>Temperatur: " + String(temperatur, 1) + " &deg;C</p>";
   seite += "<p>Luftfeuchte: " + String(feuchte, 1) + " %</p>";
   seite += "<p>Luftdruck: " + String(druck, 1) + " hPa</p>";
+
+  // Warnung bei zu hoher / zu niedriger Luftfeuchtigkeit ausgeben
+  if (feuchte < 30) {
+    seite += "<p style='color:blue;'><b>Warnung: Luftfeuchtigkeit zu niedrig!</b></p>";
+  }
+  if (feuchte > 60) {
+    seite += "<p style='color:red;'><b>Warnung: Luftfeuchtigkeit zu hoch!</b></p>";
+  }
+
   seite += "</body></html>";
 
   server.send(200, "text/html", seite);
@@ -122,6 +146,11 @@ void setup() {
   display.setCursor(0, 20);
   display.print("Verbinde");
   display.sendBuffer();
+
+  led.begin();
+  led.setBrightness(40);
+  led.clear();
+  led.show();
 
   if (!aht.begin())     Serial.println("AHT20 meldet sich nicht (0x38)");
   if (!bmp.begin(0x77)) Serial.println("BMP280 meldet sich nicht (0x77)");
