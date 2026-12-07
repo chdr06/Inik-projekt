@@ -144,9 +144,27 @@ void sendeSeite() {
     seite += "<p style='color:red;'><b>Warnung: Luftfeuchtigkeit zu hoch!</b></p>";
   }
 
+  seite += "<p><a href='/weiter'>Weiter</a></p>";
+  seite += "<p><a href='/start'>Start</a></p>";
+  
   seite += "</body></html>";
 
   server.send(200, "text/html", seite);
+}
+
+// ---------- Menue-Steuerung ueber Webseite ----------
+void menueWeiter() {
+  menuIndex = (menuIndex + 1) % 3;
+  zeigeAufDisplay();
+  server.sendHeader("Location", "/"); // Zurück zur Startseite wechseln
+  server.send(303);
+}
+
+void menueStart() {
+  menuIndex = 0;
+  zeigeAufDisplay();
+  server.sendHeader("Location", "/"); // Zurück zur Startseite wechseln
+  server.send(303);
 }
 
 void setup() {
@@ -198,7 +216,9 @@ void setup() {
   }
 
   // ---------- Webserver starten ----------
-  server.on("/", sendeSeite);   // Adresse "/" -> Funktion sendeSeite
+  server.on("/", sendeSeite);         // Adresse "/" -> Funktion sendeSeite
+  server.on("/weiter", menueWeiter);  // Adresse "/weiter" -> Funktion menueWeiter
+  server.on("/start", menueStart);    // Adresse "/start" -> Funktion menueStart
   server.begin();
 
   messen();
