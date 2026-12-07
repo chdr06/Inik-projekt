@@ -60,6 +60,12 @@ const int PIN_LED = 7;
 unsigned long letzteMessung = 0;
 const unsigned long MESS_ABSTAND = 2000;   // alle 2 Sekunden messen
 
+const int TASTER_SCHWARZ = 5;   // Menue weiter
+const int TASTER_ROT     = 4;   // Menue zurueck
+
+int menuIndex   = 0;      // aktuell geoeffnetes Menue
+// int letzterIndex = -1;    // zuletzt geoeffnetes Menue
+
 Adafruit_NeoPixel led(1, PIN_LED, NEO_GRB + NEO_KHZ800);
 
 // ---------- Eingabe ----------
@@ -72,12 +78,13 @@ void messen() {
 
   druck = bmp.readPressure() / 100.0;
 
-    if (feuchte < 30) {
-      led.setPixelColor(0, led.Color(0, 0, 255));     // blau
-    } else if (feuchte > 60) {
-      led.setPixelColor(0, led.Color(255, 0, 0));     // rot
-    } else {
-      led.setPixelColor(0, led.Color(0, 255, 0));     // gruen
+  // LED-Farbe setzen
+  if (feuchte < 30) {
+    led.setPixelColor(0, led.Color(0, 0, 255));     // blau
+  } else if (feuchte > 60) {
+    led.setPixelColor(0, led.Color(255, 0, 0));     // rot
+  } else {
+    led.setPixelColor(0, led.Color(0, 255, 0));     // gruen
   }
 
   led.show();
@@ -87,18 +94,24 @@ void messen() {
 void zeigeAufDisplay() {
   display.clearBuffer();
   display.setFont(u8g2_font_6x10_tf);
+
+  if (menuIndex == 0) {
+    display.setCursor(0, 20);
+    display.print(temperatur, 1);
+    display.print(" C");
+  }
   
-  display.setCursor(0, 10);
-  display.print(temperatur, 1);
-  display.print(" C");
-
-  display.setCursor(0, 21);
-  display.print(feuchte, 1);
-  display.print(" %");
-
-  display.setCursor(0, 32);
+  if (menuIndex == 1) {
+    display.setCursor(0, 20);
+    display.print(feuchte, 1);
+    display.print(" %");
+  }
+  
+  if (menuIndex == 2) {
+  display.setCursor(0, 20);
   display.print(druck, 1);
   display.print(" hPa");
+  }
 
   display.setFont(u8g2_font_4x6_tf);
   display.setCursor(0, 46);
@@ -146,6 +159,11 @@ void setup() {
   display.setCursor(0, 20);
   display.print("Verbinde");
   display.sendBuffer();
+
+  //Menue-Ergaenzung
+  pinMode(TASTER_SCHWARZ, INPUT_PULLUP);
+  pinMode(TASTER_ROT, INPUT_PULLUP);
+  
 
   led.begin();
   led.setBrightness(40);
@@ -195,4 +213,15 @@ void loop() {
     messen();
     zeigeAufDisplay();
   }
+  if (digitalRead(TASTER_SCHWARZ) == LOW) {   // Menue-Wechsel
+    menuIndex = (menuIndex + 1) % 3;
+    zeigeAufDisplay();
+    delay(200);
+  }
+  if (digitalRead(TASTER_ROT) == LOW) {
+    menuIndex = 0;
+    zeigeAufDisplay();
+    delay(200);
+  }
+
 }
