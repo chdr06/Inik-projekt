@@ -44,7 +44,7 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include "zugangsdaten.h"
-#include <Adafruit_NeoPixel.h>
+// #include <Adafruit_NeoPixel.h>
 
 
 U8G2_SSD1306_64X48_ER_F_HW_I2C display(U8G2_R0, U8X8_PIN_NONE);
@@ -55,19 +55,18 @@ WebServer server(80);        // 80 ist der uebliche Port fuer Webseiten
 float temperatur = 0;        // Grad Celsius
 float feuchte    = 0;        // Prozent relative Luftfeuchte - noch nicht gemessen
 float druck      = 0;        // Hektopascal                  - noch nicht gemessen
-const int PIN_LED = 7;
+// const int PIN_LED = 7;
 
 unsigned long letzteMessung = 0;
 const unsigned long MESS_ABSTAND = 2000;   // alle 2 Sekunden messen
 
 const int TASTER_SCHWARZ = 5;   // Menue weiter
 const int TASTER_ROT     = 4;   // Menue zurueck
-
-int menuIndex   = 0;      // aktuell geoeffnetes Menue
+int menuIndex   = 0;            // aktuell geoeffnetes Menue
 
 String nachricht = "leer";    // Auf der Website eingetippte Nachricht
 
-Adafruit_NeoPixel led(1, PIN_LED, NEO_GRB + NEO_KHZ800);
+// Adafruit_NeoPixel led(1, PIN_LED, NEO_GRB + NEO_KHZ800);
 
 // ---------- Eingabe ----------
 void messen() {
@@ -114,12 +113,7 @@ void zeigeAufDisplay() {
   // Wlan-Anzeige
   display.setFont(u8g2_font_4x6_tf);
   display.setCursor(0, 46);
-
-  if (WiFi.status() == WL_CONNECTED) {
-    display.print(WiFi.localIP());
-  } else {
-    display.print("kein WLAN");
-  }
+  display.print(WiFi.softAPIP());
 
   display.sendBuffer();
 }
@@ -138,9 +132,8 @@ void sendeSeite() {
   seite += "<p>Temperatur: " + String(temperatur, 1) + " &deg;C</p>";
   seite += "<p>Luftfeuchte: " + String(feuchte, 1) + " %</p>";
   seite += "<p>Luftdruck: " + String(druck, 1) + " hPa</p>";
-
-  // Anzeige Nachricht
   seite += "<p>Nachricht: " + nachricht + "</p>";
+  seite += "<p><a href='/ueber'>Über diese Box</a></p>";
 
   // Warnung für Luftfeuchtigkeit ausgeben
   if (feuchte < 30) {
@@ -161,6 +154,41 @@ void sendeSeite() {
   seite += "</form>";
 
   seite += "</body></html>";
+  server.send(200, "text/html", seite);
+}
+
+// Steckbrief Seite
+void sendeUeber() {
+  String seite = "<!DOCTYPE html><html><head>";
+  seite += "<meta charset='utf-8'>";
+  seite += "<title>Über diese Box</title></head><body>";
+
+  seite += R"(
+    <h1>Über diese Box</h1>
+
+    <h2>Steckbrief</h2>
+    <p>
+      In meinem Zimmer vergesse ich manchmal zu lüften oder auf die Luftfeuchtigkeit
+      zu achten. Im Gegensatz zur Wetterstation aus dem Kaufhaus bewertet meine Box 
+      die Messwerte selbst und reagiert automatisch auf kritische Werte, anstatt sie 
+      nur anzuzeigen.
+    <br>
+      Von einer erweiterten IniK-Box würde vor allem ich selbst profitieren, da sie 
+      mich auf Probleme mit dem Raumklima aufmerksam machen könnte. 
+    </p>
+
+    <h2>Ziele</h2>
+    <ul>
+      <li>Raumklima überwachen</li>
+      <li>Warnungen auf das Handy senden</li>
+      <li>Akustische Warnsignale ausgeben</li>
+    </ul>
+
+    <a href="/">Zurück zu den Messwerten</a>
+  )";
+
+  seite += "</body></html>";
+
   server.send(200, "text/html", seite);
 }
 
@@ -204,41 +232,22 @@ void setup() {
   pinMode(TASTER_SCHWARZ, INPUT_PULLUP);
   pinMode(TASTER_ROT, INPUT_PULLUP);
 
-  led.begin();
-  led.setBrightness(40);
-  led.clear();
-  led.show();
-
   if (!aht.begin())     Serial.println("AHT20 meldet sich nicht (0x38)");
   if (!bmp.begin(0x77)) Serial.println("BMP280 meldet sich nicht (0x77)");
 
-  // Mit Wlan verbinden
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WLAN_NAME, WLAN_PASSWORT);
+  // Eigenes WLAN der Box erstellen
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP("IniK-Box-Charlotte", "MeinTollesPasswort");
 
-  Serial.print("Verbinde mit ");
-  Serial.println(WLAN_NAME);
-  unsigned long start = millis();
-
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 20000) {
-    delay(500);
-    Serial.print(".");
-  }
-
-  Serial.println();
-
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.print("Adresse: http://");
-    Serial.println(WiFi.localIP());
-  } else {
-    Serial.println("Keine Verbindung - WLAN-Name und Passwort in zugangsdaten.h pruefen");
-  }
+  Serial.print("Adresse: http://");
+  Serial.println(WiFi.softAPIP());
 
   // ---------- Webserver starten ----------
   server.on("/", sendeSeite);         // Adresse "/" -> Funktion sendeSeite
   server.on("/weiter", menueWeiter);  // Adresse "/weiter" -> Funktion menueWeiter
   server.on("/start", menueStart);    // Adresse "/start" -> Funktion menueStart
   server.on("/nachricht", HTTP_POST, nimmNachricht);
+  server.on("/ueber", sendeUeber);
   server.begin();
 
   messen();
